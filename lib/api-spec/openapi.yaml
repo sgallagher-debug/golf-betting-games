@@ -3,20 +3,34 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Golf Betting Games API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: players
+    description: Player management
+  - name: courses
+    description: Course management
+  - name: rounds
+    description: Round management
+  - name: games
+    description: Betting game management
+  - name: scores
+    description: Score entry
+  - name: events
+    description: Game events (junk/dots)
+  - name: settlements
+    description: Settlement tracking
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +38,582 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # Players
+  /players:
+    get:
+      operationId: listPlayers
+      tags: [players]
+      summary: List all players
+      responses:
+        "200":
+          description: List of players
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+    post:
+      operationId: createPlayer
+      tags: [players]
+      summary: Create a player
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlayerRequest"
+      responses:
+        "201":
+          description: Created player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+
+  /players/{id}:
+    get:
+      operationId: getPlayer
+      tags: [players]
+      summary: Get a player by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updatePlayer
+      tags: [players]
+      summary: Update a player
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlayerRequest"
+      responses:
+        "200":
+          description: Updated player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+    delete:
+      operationId: deletePlayer
+      tags: [players]
+      summary: Delete a player
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /players/{id}/stats:
+    get:
+      operationId: getPlayerStats
+      tags: [players]
+      summary: Get lifetime stats for a player
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Player statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerStats"
+
+  # Courses
+  /courses:
+    get:
+      operationId: listCourses
+      tags: [courses]
+      summary: List all courses
+      responses:
+        "200":
+          description: List of courses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Course"
+    post:
+      operationId: createCourse
+      tags: [courses]
+      summary: Create a course
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseRequest"
+      responses:
+        "201":
+          description: Created course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+
+  /courses/{id}:
+    get:
+      operationId: getCourse
+      tags: [courses]
+      summary: Get course with holes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Course with holes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseWithHoles"
+
+  # Rounds
+  /rounds:
+    get:
+      operationId: listRounds
+      tags: [rounds]
+      summary: List rounds
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [setup, active, complete]
+      responses:
+        "200":
+          description: List of rounds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoundSummary"
+    post:
+      operationId: createRound
+      tags: [rounds]
+      summary: Create a new round
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoundRequest"
+      responses:
+        "201":
+          description: Created round
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Round"
+
+  /rounds/{id}:
+    get:
+      operationId: getRound
+      tags: [rounds]
+      summary: Get full round details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Round with players and games
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Round"
+    patch:
+      operationId: updateRound
+      tags: [rounds]
+      summary: Update round status or details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoundRequest"
+      responses:
+        "200":
+          description: Updated round
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Round"
+
+  /rounds/{id}/standings:
+    get:
+      operationId: getRoundStandings
+      tags: [rounds]
+      summary: Get live standings for a round
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Live standings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundStandings"
+
+  /rounds/{id}/settlement:
+    get:
+      operationId: getRoundSettlement
+      tags: [rounds]
+      summary: Get final settlement for a round
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Settlement breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settlement"
+
+  /rounds/{id}/players:
+    post:
+      operationId: addRoundPlayer
+      tags: [rounds]
+      summary: Add a player to a round
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddRoundPlayerRequest"
+      responses:
+        "201":
+          description: Round player added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundPlayer"
+
+  # Games
+  /rounds/{roundId}/games:
+    get:
+      operationId: listRoundGames
+      tags: [games]
+      summary: List games for a round
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Game"
+    post:
+      operationId: createGame
+      tags: [games]
+      summary: Add a betting game to a round
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGameRequest"
+      responses:
+        "201":
+          description: Created game
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Game"
+
+  /rounds/{roundId}/games/{gameId}:
+    delete:
+      operationId: deleteGame
+      tags: [games]
+      summary: Remove a game from a round
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Hole Scores
+  /rounds/{roundId}/scores:
+    get:
+      operationId: listHoleScores
+      tags: [scores]
+      summary: List all hole scores for a round
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of hole scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HoleScore"
+    post:
+      operationId: upsertHoleScore
+      tags: [scores]
+      summary: Create or update a hole score
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertHoleScoreRequest"
+      responses:
+        "200":
+          description: Hole score saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoleScore"
+
+  /rounds/{roundId}/scores/hole/{holeNumber}:
+    get:
+      operationId: getHoleScores
+      tags: [scores]
+      summary: Get all player scores for a specific hole
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: holeNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Scores for a hole
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HoleScore"
+
+  # Game Events (junk/dots)
+  /rounds/{roundId}/events:
+    get:
+      operationId: listGameEvents
+      tags: [events]
+      summary: List all game events for a round
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameEvent"
+    post:
+      operationId: createGameEvent
+      tags: [events]
+      summary: Record a game event (birdie, sandy, greenie, etc.)
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGameEventRequest"
+      responses:
+        "201":
+          description: Event recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameEvent"
+
+  /rounds/{roundId}/events/{eventId}:
+    delete:
+      operationId: deleteGameEvent
+      tags: [events]
+      summary: Remove a game event
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # Settlements
+  /rounds/{roundId}/settlements:
+    get:
+      operationId: listSettlements
+      tags: [settlements]
+      summary: List settlement records for a round
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Settlement records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SettlementRecord"
+    post:
+      operationId: finalizeSettlement
+      tags: [settlements]
+      summary: Finalize and save settlement for a round
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Settlements saved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SettlementRecord"
+
+  /rounds/{roundId}/settlements/{playerId}/mark-paid:
+    post:
+      operationId: markSettlementPaid
+      tags: [settlements]
+      summary: Mark a settlement as paid
+      parameters:
+        - name: roundId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: playerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Marked paid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettlementRecord"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +624,669 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Player:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        handicapIndex:
+          type: number
+          nullable: true
+        paymentHandle:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - createdAt
+
+    CreatePlayerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        handicapIndex:
+          type: number
+          nullable: true
+        paymentHandle:
+          type: string
+          nullable: true
+      required:
+        - name
+
+    PlayerStats:
+      type: object
+      properties:
+        playerId:
+          type: integer
+        totalRounds:
+          type: integer
+        totalWinnings:
+          type: number
+        totalLosses:
+          type: number
+        netBalance:
+          type: number
+        skinsWon:
+          type: integer
+        birdiesTotal:
+          type: integer
+        roundHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoundSummary"
+      required:
+        - playerId
+        - totalRounds
+        - totalWinnings
+        - totalLosses
+        - netBalance
+        - skinsWon
+        - birdiesTotal
+        - roundHistory
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        city:
+          type: string
+          nullable: true
+        state:
+          type: string
+          nullable: true
+        totalPar:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - totalPar
+        - createdAt
+
+    CourseHole:
+      type: object
+      properties:
+        id:
+          type: integer
+        courseId:
+          type: integer
+        holeNumber:
+          type: integer
+        par:
+          type: integer
+        handicapRank:
+          type: integer
+        yardage:
+          type: integer
+          nullable: true
+      required:
+        - id
+        - courseId
+        - holeNumber
+        - par
+        - handicapRank
+
+    CourseWithHoles:
+      allOf:
+        - $ref: "#/components/schemas/Course"
+        - type: object
+          properties:
+            holes:
+              type: array
+              items:
+                $ref: "#/components/schemas/CourseHole"
+          required:
+            - holes
+
+    CreateCourseRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        city:
+          type: string
+          nullable: true
+        state:
+          type: string
+          nullable: true
+        holes:
+          type: array
+          items:
+            type: object
+            properties:
+              holeNumber:
+                type: integer
+              par:
+                type: integer
+              handicapRank:
+                type: integer
+              yardage:
+                type: integer
+                nullable: true
+            required:
+              - holeNumber
+              - par
+              - handicapRank
+      required:
+        - name
+        - holes
+
+    RoundPlayer:
+      type: object
+      properties:
+        id:
+          type: integer
+        roundId:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        playingHandicap:
+          type: integer
+          nullable: true
+        teeBox:
+          type: string
+          nullable: true
+      required:
+        - id
+        - roundId
+        - playerId
+        - playerName
+
+    Round:
+      type: object
+      properties:
+        id:
+          type: integer
+        courseId:
+          type: integer
+          nullable: true
+        courseName:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+        holeCount:
+          type: integer
+        status:
+          type: string
+          enum: [setup, active, complete]
+        currentHole:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoundPlayer"
+        games:
+          type: array
+          items:
+            $ref: "#/components/schemas/Game"
+      required:
+        - id
+        - date
+        - holeCount
+        - status
+        - currentHole
+        - createdAt
+        - players
+        - games
+
+    RoundSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        courseName:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+        holeCount:
+          type: integer
+        status:
+          type: string
+          enum: [setup, active, complete]
+        playerNames:
+          type: array
+          items:
+            type: string
+        gameTypes:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - date
+        - holeCount
+        - status
+        - playerNames
+        - gameTypes
+        - createdAt
+
+    CreateRoundRequest:
+      type: object
+      properties:
+        courseId:
+          type: integer
+          nullable: true
+        date:
+          type: string
+          format: date
+        holeCount:
+          type: integer
+          enum: [9, 18]
+      required:
+        - date
+        - holeCount
+
+    UpdateRoundRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [setup, active, complete]
+        currentHole:
+          type: integer
+
+    AddRoundPlayerRequest:
+      type: object
+      properties:
+        playerId:
+          type: integer
+        playingHandicap:
+          type: integer
+          nullable: true
+        teeBox:
+          type: string
+          nullable: true
+      required:
+        - playerId
+
+    Game:
+      type: object
+      properties:
+        id:
+          type: integer
+        roundId:
+          type: integer
+        gameType:
+          type: string
+          enum: [nassau, skins, match_play, best_ball, dots, quota, stroke_play]
+        stakeAmount:
+          type: number
+        scoringMode:
+          type: string
+          enum: [gross, net]
+        settings:
+          $ref: "#/components/schemas/GameSettings"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - roundId
+        - gameType
+        - stakeAmount
+        - scoringMode
+        - settings
+        - createdAt
+
+    GameSettings:
+      type: object
+      description: Flexible settings object, shape varies by game type
+      properties:
+        # Nassau settings
+        pressAllowed:
+          type: boolean
+        autoPress:
+          type: boolean
+        pressAt:
+          type: integer
+          description: Down by X holes triggers auto-press
+        maxPresses:
+          type: integer
+        tiePushes:
+          type: boolean
+        frontStake:
+          type: number
+        backStake:
+          type: number
+        overallStake:
+          type: number
+        # Skins settings
+        skinValue:
+          type: number
+        tiesCarryOver:
+          type: boolean
+        birdieRequired:
+          type: boolean
+        # Dots settings
+        dotValue:
+          type: number
+        enabledDots:
+          type: array
+          items:
+            type: string
+            enum: [birdie, eagle, sandy, greenie, barkie, poley, long_drive, closest_pin, snake]
+        # Quota settings
+        quotaTarget:
+          type: integer
+        # Match Play settings
+        pressEnabled:
+          type: boolean
+        # Best Ball settings
+        teamA:
+          type: array
+          items:
+            type: integer
+        teamB:
+          type: array
+          items:
+            type: integer
+        # Stroke Play settings
+        payoutStructure:
+          type: string
+          enum: [winner_take_all, top_three, per_stroke]
+
+    CreateGameRequest:
+      type: object
+      properties:
+        gameType:
+          type: string
+          enum: [nassau, skins, match_play, best_ball, dots, quota, stroke_play]
+        stakeAmount:
+          type: number
+        scoringMode:
+          type: string
+          enum: [gross, net]
+        settings:
+          $ref: "#/components/schemas/GameSettings"
+      required:
+        - gameType
+        - stakeAmount
+        - scoringMode
+
+    HoleScore:
+      type: object
+      properties:
+        id:
+          type: integer
+        roundId:
+          type: integer
+        holeNumber:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        grossScore:
+          type: integer
+        netScore:
+          type: integer
+          nullable: true
+        putts:
+          type: integer
+          nullable: true
+        fairwayHit:
+          type: boolean
+          nullable: true
+        gir:
+          type: boolean
+          nullable: true
+        sandSave:
+          type: boolean
+          nullable: true
+      required:
+        - id
+        - roundId
+        - holeNumber
+        - playerId
+        - playerName
+        - grossScore
+
+    UpsertHoleScoreRequest:
+      type: object
+      properties:
+        holeNumber:
+          type: integer
+        playerId:
+          type: integer
+        grossScore:
+          type: integer
+        putts:
+          type: integer
+          nullable: true
+        fairwayHit:
+          type: boolean
+          nullable: true
+        gir:
+          type: boolean
+          nullable: true
+        sandSave:
+          type: boolean
+          nullable: true
+      required:
+        - holeNumber
+        - playerId
+        - grossScore
+
+    GameEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        roundId:
+          type: integer
+        holeNumber:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        eventType:
+          type: string
+          enum: [birdie, eagle, sandy, greenie, barkie, poley, long_drive, closest_pin, snake, custom]
+        value:
+          type: number
+        metadata:
+          type: object
+          nullable: true
+      required:
+        - id
+        - roundId
+        - holeNumber
+        - playerId
+        - playerName
+        - eventType
+        - value
+
+    CreateGameEventRequest:
+      type: object
+      properties:
+        holeNumber:
+          type: integer
+        playerId:
+          type: integer
+        eventType:
+          type: string
+          enum: [birdie, eagle, sandy, greenie, barkie, poley, long_drive, closest_pin, snake, custom]
+        value:
+          type: number
+        metadata:
+          type: object
+          nullable: true
+      required:
+        - holeNumber
+        - playerId
+        - eventType
+        - value
+
+    GameStanding:
+      type: object
+      properties:
+        gameId:
+          type: integer
+        gameType:
+          type: string
+        description:
+          type: string
+        playerStandings:
+          type: array
+          items:
+            type: object
+            properties:
+              playerId:
+                type: integer
+              playerName:
+                type: string
+              status:
+                type: string
+              moneyWon:
+                type: number
+            required:
+              - playerId
+              - playerName
+              - status
+              - moneyWon
+      required:
+        - gameId
+        - gameType
+        - description
+        - playerStandings
+
+    RoundStandings:
+      type: object
+      properties:
+        roundId:
+          type: integer
+        currentHole:
+          type: integer
+        gameStandings:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameStanding"
+        moneyBoard:
+          type: array
+          items:
+            type: object
+            properties:
+              playerId:
+                type: integer
+              playerName:
+                type: string
+              netAmount:
+                type: number
+            required:
+              - playerId
+              - playerName
+              - netAmount
+        skinsCarryover:
+          type: number
+          nullable: true
+      required:
+        - roundId
+        - currentHole
+        - gameStandings
+        - moneyBoard
+
+    Settlement:
+      type: object
+      properties:
+        roundId:
+          type: integer
+        gameBreakdowns:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameStanding"
+        playerTotals:
+          type: array
+          items:
+            type: object
+            properties:
+              playerId:
+                type: integer
+              playerName:
+                type: string
+              netAmount:
+                type: number
+            required:
+              - playerId
+              - playerName
+              - netAmount
+        transactions:
+          type: array
+          items:
+            type: object
+            properties:
+              fromPlayerId:
+                type: integer
+              fromPlayerName:
+                type: string
+              toPlayerId:
+                type: integer
+              toPlayerName:
+                type: string
+              amount:
+                type: number
+            required:
+              - fromPlayerId
+              - fromPlayerName
+              - toPlayerId
+              - toPlayerName
+              - amount
+      required:
+        - roundId
+        - gameBreakdowns
+        - playerTotals
+        - transactions
+
+    SettlementRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        roundId:
+          type: integer
+        playerId:
+          type: integer
+        playerName:
+          type: string
+        amountWonLost:
+          type: number
+        settled:
+          type: boolean
+      required:
+        - id
+        - roundId
+        - playerId
+        - playerName
+        - amountWonLost
+        - settled
