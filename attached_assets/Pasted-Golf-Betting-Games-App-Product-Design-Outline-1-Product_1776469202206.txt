@@ -1,0 +1,953 @@
+Golf Betting Games App
+
+Product Design Outline
+
+1. Product Purpose
+
+Build a mobile-first golf app that lets players:
+
+* choose a betting game before the round
+* enter players, handicaps, and stakes
+* track scores hole by hole
+* automatically calculate side bets and standings
+* show who owes what in real time
+* keep the round moving with minimal taps
+
+The app should support both:
+
+* single-game rounds like Nassau or Skins
+* stacked formats where a main game and side games run together
+
+Example:
+
+* Main game = Nassau
+* Side game = dots for birdies, sandies, greenies
+* Final screen = net winnings per player
+
+⸻
+
+2. Core Product Principles
+
+Simplicity on the course
+
+The app has to work in under 10 seconds per hole. If scoring takes too long, nobody will use it.
+
+Flexible betting rules
+
+Every group has house rules. The app must allow configuration.
+
+Clear money tracking
+
+The app should show:
+
+* current standings
+* what each bet is worth
+* final settlement
+
+Handicap-aware
+
+Most betting games need net scoring support.
+
+Minimal friction
+
+One player can act as scorekeeper for the group, but others should be able to view the round live.
+
+⸻
+
+3. Main Use Cases
+
+Use Case A: Casual foursome
+
+A group wants to play Nassau with skins and automatic payout tracking.
+
+Use Case B: Competitive regular group
+
+A weekly group uses Wolf, presses, junk, and custom stakes.
+
+Use Case C: Mixed-skill golf trip
+
+Players want fair games using handicaps, quotas, or scramble/team formats.
+
+Use Case D: Fast side-action only
+
+Players already track score elsewhere and just want a betting engine.
+
+⸻
+
+4. Game Library and Rules Engine Requirements
+
+The app should have a Game Catalog with each format defined by:
+
+* description
+* player count supported
+* team format
+* scoring input required
+* handicap treatment
+* hole-by-hole logic
+* carryover rules
+* payout rules
+* custom house rule toggles
+
+⸻
+
+4A. Nassau
+
+Rules
+
+A Nassau is usually three bets:
+
+* front 9
+* back 9
+* overall 18
+
+Can be played gross or net.
+
+What the app must do
+
+* create 3 linked bets automatically
+* track who wins each hole
+* show current front/back/overall status
+* support automatic presses
+* allow user-defined stake per segment
+
+Functional requirements
+
+* choose gross or net scoring
+* assign strokes by hole handicap
+* calculate hole winner
+* track “up/down” status for each segment
+* optional auto-prompt for press when player/team is down by X holes
+* show live dashboard:
+    * Front: Player A up 2
+    * Back: All square
+    * Total: Player B up 1
+
+Important settings
+
+* press allowed? yes/no
+* automatic or manual press?
+* 2-down automatic press?
+* tie pushes or halves?
+* max number of presses?
+
+⸻
+
+4B. Skins
+
+Rules
+
+Each hole has a skin. Lowest unique score wins the skin. If tied, the skin carries over.
+
+What the app must do
+
+* compare scores hole by hole
+* determine if hole has a unique low score
+* carry skin value forward if tied
+* show current unclaimed pot
+
+Functional requirements
+
+* support gross and net skins
+* allow fixed skin value or pool total divided by holes
+* display:
+    * skin winner
+    * carryover amount
+    * total skins per player
+
+Important settings
+
+* net or gross
+* skin value per hole
+* ties carry over or dead hole
+* birdie-or-better required to win a skin? optional toggle
+
+⸻
+
+4C. Match Play
+
+Rules
+
+Players or teams compete hole by hole. Most holes won wins.
+
+What the app must do
+
+* calculate hole winner
+* track match status:
+    * 1 up
+    * 2 up through 8
+* support team and individual versions
+* support match ending early or continuing for side action
+
+Functional requirements
+
+* 1v1 or 2v2 support
+* gross or net
+* optional press support
+* show “dormie” status if relevant
+* allow continuation for money after match is decided
+
+⸻
+
+4D. Stroke Play / Medal
+
+Rules
+
+Lowest total score wins the round.
+
+What the app must do
+
+* total each player’s gross and net scores
+* rank players
+* calculate payout by agreed stake structure
+
+Functional requirements
+
+* optional payout structures:
+    * winner take all
+    * 1st / 2nd / 3rd
+    * per-stroke difference
+* gross and net leaderboard
+* tie-break rules
+
+⸻
+
+4E. Best Ball / Fourball
+
+Rules
+
+Each player plays own ball, but best score on each team counts.
+
+What the app must do
+
+* create teams
+* compare best score from each team per hole
+* determine hole winner or round total winner
+
+Functional requirements
+
+* 2v2 team setup
+* best gross or best net score per hole
+* support match play or total-score variant
+* show which player’s score counted each hole
+
+⸻
+
+4F. Scramble
+
+Rules
+
+All players hit, team selects best shot, all play from there. Usually used for fun/team competition.
+
+What the app must do
+
+This format is less about betting logic and more about team score tracking.
+
+Functional requirements
+
+* team scoring by hole
+* support skins between scramble teams
+* optional tracking of whose drive/shot was used
+* handicap adjustment for team scramble if desired
+
+Good use in app
+
+* tournament mode
+* team outing mode
+* trip mode with side bets
+
+⸻
+
+4G. Wolf
+
+Rules
+
+Four-player game. A different player is the Wolf each hole. The Wolf chooses a partner after seeing tee shots, or goes alone.
+
+What the app must do
+
+This is one of the best candidates for an app because the rotation and payout logic are easy to mess up manually.
+
+Functional requirements
+
+* set player order
+* rotate Wolf automatically each hole
+* display tee order and current Wolf
+* let Wolf choose:
+    * partner
+    * lone wolf
+* calculate payout based on hole result
+* support custom point/money system
+
+Important settings
+
+* when Wolf must choose partner:
+    * after each drive
+    * before seeing remaining shots
+* lone wolf payout multiplier
+* blind wolf option before tee shots
+* strokes applied or not
+
+UI need
+
+A dedicated hole screen:
+
+* Hole 7
+* Wolf: Sean
+* Tee order: Jack, Justin, Abby, Sean
+* Action buttons:
+    * pick Jack
+    * pick Justin
+    * pick Abby
+    * go lone wolf
+
+⸻
+
+4H. Bingo Bango Bongo
+
+Rules
+
+Points awarded per hole for:
+
+* first on green
+* closest to pin once all are on
+* first holed out
+
+What the app must do
+
+This requires event-based inputs, not just final score.
+
+Functional requirements
+
+* record order onto green
+* record closest once all on
+* record first holed out
+* assign 1 point each category
+* total points for round
+
+Product note
+
+This game adds more tapping than others. It should only be included if the app can make it fast.
+
+⸻
+
+4I. Dots / Garbage / Junk
+
+Rules
+
+Players earn points or money for side achievements such as:
+
+* birdies
+* sandies
+* greenies
+* barkies
+* poleys
+* long drives
+* closest to pin
+* snakes / 3-putts
+
+What the app must do
+
+This is a customizable event engine.
+
+Functional requirements
+
+* prebuilt list of side achievements
+* toggle on/off before round
+* set value per dot
+* record events quickly during hole entry
+* auto-calculate totals
+
+Example dot event inputs
+
+For Player A on Hole 6:
+
+* birdie = yes
+* sandy = yes
+* greenie = no
+* 3-putt snake = yes
+
+Advanced requirement
+
+Support “group-defined custom dots.”
+
+Example:
+
+* “par save after penalty” = 2 dots
+
+⸻
+
+4J. Quota / Points
+
+Rules
+
+Players earn points:
+
+* bogey = 1
+* par = 2
+* birdie = 4
+* eagle = 8
+    Each player has a quota target based on handicap. Beat quota = win.
+
+What the app must do
+
+* set quota automatically from handicap or manually
+* convert scores to points
+* compare points to quota
+* rank players by quota performance
+
+Functional requirements
+
+* quota formula editor
+* show live performance:
+    * Sean: +3 to quota
+    * Jack: -1
+* final payout by placement or point margin
+
+Good fit for app
+
+Excellent for mixed-skill groups.
+
+⸻
+
+4K. Vegas
+
+Rules
+
+Two-man teams. Scores are paired into a two-digit number each hole. Lower score goes first.
+
+Example:
+
+* Team scores 4 and 6 = 46
+* Opponents score 5 and 5 = 55
+* Difference = 9
+
+What the app must do
+
+* create team pairings
+* order digits correctly
+* calculate hole difference
+* accumulate running total
+
+Important settings
+
+* birdie flips? optional
+* doubles or special multipliers?
+* max exposure cap?
+
+Product note
+
+This can get expensive fast. App should warn players.
+
+⸻
+
+4L. Sixes / Round Robin
+
+Rules
+
+In a foursome, partners rotate every 6 holes.
+
+What the app must do
+
+* auto-generate partnerships:
+    * Holes 1–6
+    * Holes 7–12
+    * Holes 13–18
+* calculate results per segment
+
+Functional requirements
+
+* allow segment-based match or stroke format
+* show team pairings by stretch
+* track cumulative plus segment payouts
+
+⸻
+
+4M. Hammer
+
+Rules
+
+Bet can be doubled during the hole when one side “hammers” the other.
+
+What the app must do
+
+This requires in-hole action tracking.
+
+Functional requirements
+
+* current hole bet amount
+* hammer action button
+* accept/decline based on house rules
+* track multiple doubles
+* settle hole result
+
+Product note
+
+This is higher complexity. Good phase-2 feature.
+
+⸻
+
+5. App Functional Modules
+
+A. Player Setup
+
+The app needs:
+
+* player names
+* handicap index or course handicap
+* tee box
+* optional profile/history
+* who is keeping score
+
+Optional:
+
+* payment handle
+* golf club / regular group
+
+⸻
+
+B. Round Setup
+
+Before the round:
+
+* choose course
+* choose date/time
+* choose holes: 9 or 18
+* choose players
+* choose game format
+* choose stakes
+* choose gross vs net
+* choose side games
+* choose custom house rules
+
+This should feel like a quick setup wizard.
+
+⸻
+
+C. Hole Entry Screen
+
+This is the most important screen.
+
+For each hole, the app should allow:
+
+* enter strokes per player
+* show net strokes if handicap applied
+* select side-event achievements
+* choose partner/team decisions where needed
+* display live standings
+
+Must be optimized for:
+
+* one-hand use
+* big buttons
+* minimal taps
+
+⸻
+
+D. Live Betting Dashboard
+
+At any point during the round, players should see:
+
+* current game standings
+* current skins carryover
+* quota standings
+* press status
+* running money totals
+
+Example:
+
+* Nassau Front: Sean/Jack up 1
+* Nassau Total: all square
+* Skins carryover: $12
+* Junk: Justin +$4
+* Net settlement: Sean +$18
+
+⸻
+
+E. Settlement Screen
+
+At the end:
+
+* summarize game-by-game results
+* net the balances
+* show who owes whom
+* allow simple settlement suggestions
+
+Example:
+
+* Jack owes Sean $14
+* Abby owes Justin $8
+* Justin owes Sean $3
+
+Net view:
+
+* Jack pays Sean $14
+* Abby pays Justin $8
+* Justin pays Sean $3
+
+Or simplified:
+
+* Abby pays Sean $5
+* Jack pays Sean $14
+* Abby pays Justin $3
+
+⸻
+
+6. Suggested MVP Scope
+
+Do not try to launch with every game at once. That is how these apps get bloated and fail.
+
+Best MVP games
+
+Start with:
+
+* Nassau
+* Skins
+* Match Play
+* Best Ball
+* Dots/Junk
+* Quota
+
+Why these?
+
+* broadest appeal
+* easiest to understand
+* most common among amateur groups
+* manageable scoring logic
+
+Save for phase 2
+
+* Wolf
+* Vegas
+* Sixes
+* Bingo Bango Bongo
+* Hammer
+* Scramble tournament layer
+
+Wolf is worth prioritizing early if your target users are regular gambling foursomes.
+
+⸻
+
+7. Core Data Model
+
+Below is the basic structure the app would need.
+
+Players
+
+* player_id
+* name
+* handicap_index
+* course_handicap
+* payment_handle
+* preferences
+
+Rounds
+
+* round_id
+* course_id
+* date
+* hole_count
+* created_by
+* status
+
+Round Players
+
+* round_player_id
+* round_id
+* player_id
+* playing_handicap
+* tee_box
+
+Games
+
+* game_id
+* round_id
+* game_type
+* stake_amount
+* scoring_mode
+* settings_json
+
+Holes
+
+* hole_id
+* course_id
+* hole_number
+* par
+* handicap_rank
+
+Hole Scores
+
+* hole_score_id
+* round_id
+* hole_number
+* player_id
+* gross_score
+* net_score
+* putts
+* fairway_hit
+* gir
+* sand_save_flag
+* notes
+
+Game Events
+
+For event-heavy games:
+
+* event_id
+* round_id
+* hole_number
+* player_id
+* event_type
+* value
+* metadata
+
+Examples:
+
+* birdie
+* sandy
+* hammer_called
+* wolf_partner_selected
+* greenie
+
+Settlements
+
+* settlement_id
+* round_id
+* player_id
+* amount_won_lost
+* settled_flag
+
+⸻
+
+8. Rules Engine Design
+
+The app should not hardcode every game separately in a messy way. It should use a modular rules engine.
+
+Better architecture
+
+Each game has:
+
+* input requirements
+* scoring logic
+* payout logic
+* display logic
+
+Example
+
+For Skins:
+
+* input = gross/net score by hole
+* scoring logic = unique low score wins
+* payout logic = hole value or carryover
+* display = skins won, live pot
+
+Example
+
+For Wolf:
+
+* input = tee order, wolf choice, hole scores
+* scoring logic = partnership/lone wolf win logic
+* payout = multiplier by result
+* display = wolf rotation, hole outcome, running money
+
+This makes it easier to add games later.
+
+⸻
+
+9. Recommended UX Screens
+
+Screen 1: Home
+
+* Start Round
+* Resume Round
+* Past Rounds
+* Player Profiles
+* House Rules
+
+Screen 2: New Round Setup
+
+* course
+* players
+* handicaps
+* game type
+* stakes
+* side bets
+
+Screen 3: Live Hole Entry
+
+* hole number
+* strokes input
+* side event toggles
+* game-specific actions
+* next hole button
+
+Screen 4: Live Standings
+
+* game results
+* money board
+* segment standings
+
+Screen 5: Final Payout
+
+* detailed breakdown
+* simplified settlement
+* mark paid
+
+Screen 6: Game Rules
+
+Every supported game needs a built-in rules page:
+
+* how game works
+* example hole
+* payout examples
+* house-rule variations
+
+That matters because many groups argue about rules mid-round.
+
+⸻
+
+10. Configuration and House Rules
+
+This is a must-have.
+
+Each game should support editable settings because golf betting groups rarely play the exact same way.
+
+Examples of settings
+
+Nassau
+
+* presses on/off
+* automatic 2-down press
+* tie rules
+* front/back/overall amounts
+
+Skins
+
+* gross or net
+* ties carry
+* birdie required
+* skin value
+
+Dots
+
+* which achievements count
+* value per dot
+* can multiple dots happen on one hole?
+
+Wolf
+
+* lone wolf multiplier
+* blind wolf allowed?
+* when must Wolf choose?
+
+⸻
+
+11. Analytics and History
+
+Once the app stores rounds, it can provide useful history.
+
+Nice features
+
+* lifetime winnings/losses
+* best game type by player
+* most profitable opponent matchups
+* average skins won
+* quota performance over time
+* most common side bets won
+
+This makes the app sticky beyond simple scoring.
+
+⸻
+
+12. Notifications and Social Features
+
+These are optional but useful.
+
+Possible features
+
+* hole reminder if no score entered
+* “Sean won a carryover skin on 8 for $12”
+* round invite to recurring group
+* share final results screenshot
+* weekly money list leaderboard
+
+⸻
+
+13. Payment / Settlement Features
+
+Not needed for MVP, but eventually useful.
+
+Potential functionality
+
+* attach Venmo or other payment handles
+* one-tap settlement suggestion
+* mark debts paid
+* group running ledger across multiple rounds
+
+For gambling-related compliance reasons, this should probably begin as a tracking and settlement suggestion tool, not a direct wagering/payment processor.
+
+⸻
+
+14. Edge Cases the App Must Handle
+
+* player drops out mid-round
+* 9-hole rounds only
+* conceded holes in match play
+* tied holes
+* skin carryovers across multiple holes
+* manual score correction on previous holes
+* players with no handicap
+* teams changed mid-round by agreement
+* max bet / cap limit reached
+* split tees or shotgun starts in a larger outing
+
+⸻
+
+15. Technical Product Recommendation
+
+Best initial build
+
+A mobile-first web app is probably the right starting point.
+
+Why:
+
+* faster to build than full native app
+* easy to share across a group
+* no App Store friction initially
+* good for rapid rules testing with real users
+
+Suggested stack direction
+
+* Front end: React / Next.js
+* Backend: Supabase
+* Database: Postgres
+* Auth: magic link or phone/email
+* Real-time round updates: Supabase realtime
+* Rules engine: modular game logic layer
+* Optional later: React Native wrapper for app stores
+
+⸻
+
+16. MVP User Flow Example
+
+Example: Nassau + Skins + Junk
+
+1. User starts new round
+2. Adds 4 players
+3. Inputs handicaps
+4. Selects:
+    * Nassau: $10/$10/$10
+    * Skins: $2 per skin
+    * Junk: birdies, sandies, greenies
+5. Hole 1:
+    * enter strokes
+    * tag one player with sandy
+6. App calculates:
+    * hole winner for Nassau
+    * whether a skin was won or carried
+    * junk points earned
+7. Repeat through 18
+8. Final screen shows:
+    * Nassau results
+    * skins won
+    * junk totals
+    * net balance per player
