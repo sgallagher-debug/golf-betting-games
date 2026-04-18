@@ -60,10 +60,13 @@ export default function NewRound() {
   const handleNext = () => setStep((s) => Math.min(4, s + 1));
   const handlePrev = () => setStep((s) => Math.max(1, s - 1));
 
+  const MAX_PLAYERS = 4;
   const togglePlayer = (id: number) => {
-    setSelectedPlayerIds((prev) =>
-      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
-    );
+    setSelectedPlayerIds((prev) => {
+      if (prev.includes(id)) return prev.filter((p) => p !== id);
+      if (prev.length >= MAX_PLAYERS) return prev;
+      return [...prev, id];
+    });
   };
 
   const addGame = () => {
@@ -209,7 +212,7 @@ export default function NewRound() {
                 <h2 className="font-bold text-lg">Select Players</h2>
                 <span className="text-sm text-muted-foreground">{selectedPlayerIds.length} selected</span>
               </div>
-              <p className="text-sm text-muted-foreground">Select at least 2 players.</p>
+              <p className="text-sm text-muted-foreground">Select 2–4 players for this round.</p>
               {loadingPlayers ? (
                 <Skeleton className="h-40 w-full rounded-xl" />
               ) : (

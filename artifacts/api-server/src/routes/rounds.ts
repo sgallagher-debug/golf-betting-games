@@ -111,6 +111,12 @@ router.post("/rounds/:id/players", async (req, res) => {
     return;
   }
 
+  const existingPlayers = await db.select().from(roundPlayersTable).where(eq(roundPlayersTable.roundId, id));
+  if (existingPlayers.length >= 4) {
+    res.status(422).json({ error: "A round can have at most 4 players" });
+    return;
+  }
+
   const [rp] = await db.insert(roundPlayersTable).values({ roundId: id, playerId: body.playerId, playingHandicap: body.playingHandicap ?? null, teeBox: body.teeBox ?? null }).returning();
   res.status(201).json({ id: rp.id, roundId: rp.roundId, playerId: rp.playerId, playerName: player.name, playingHandicap: rp.playingHandicap ?? null, teeBox: rp.teeBox ?? null });
 });

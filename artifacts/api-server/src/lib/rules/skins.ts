@@ -22,8 +22,9 @@ export function computeSkinsStandings(
   const tiesCarryOver = settings.tiesCarryOver ?? true;
   const birdieRequired = settings.birdieRequired ?? false;
 
-  const playerSkins: Record<number, number> = {};
-  players.forEach((p) => (playerSkins[p.playerId] = 0));
+  const playerMoney: Record<number, number> = {};
+  const playerSkinCount: Record<number, number> = {};
+  players.forEach((p) => { playerMoney[p.playerId] = 0; playerSkinCount[p.playerId] = 0; });
 
   const maxHole = Math.max(...scores.map((s) => s.holeNumber), 0);
   let carryover = 0;
@@ -51,7 +52,9 @@ export function computeSkinsStandings(
     }
 
     if (winners.length === 1) {
-      playerSkins[winners[0].playerId] = (playerSkins[winners[0].playerId] ?? 0) + potValue;
+      const winnerId = winners[0].playerId;
+      playerMoney[winnerId] = (playerMoney[winnerId] ?? 0) + potValue;
+      playerSkinCount[winnerId] = (playerSkinCount[winnerId] ?? 0) + 1 + carryover / skinValue;
       carryover = 0;
       potValue = skinValue;
     } else {
@@ -64,15 +67,19 @@ export function computeSkinsStandings(
     }
   }
 
-  const description = `${Object.values(playerSkins).reduce((sum, s) => sum + (s > 0 ? 1 : 0), 0)} skins awarded${carryover > 0 ? ` | $${carryover.toFixed(0)} carrying over` : ""}`;
+  const totalSkinsAwarded = Object.values(playerSkinCount).reduce((sum, c) => sum + c, 0);
+  const description = `${Math.round(totalSkinsAwarded)} skin${Math.round(totalSkinsAwarded) !== 1 ? "s" : ""} awarded${carryover > 0 ? ` | $${carryover.toFixed(0)} carrying over` : ""}`;
 
-  const playerStandings = players.map((p) => ({
-    playerId: p.playerId,
-    playerName: playerNames[p.playerId] ?? "",
-    status: `${playerSkins[p.playerId] ?? 0} skin${(playerSkins[p.playerId] ?? 0) !== 1 ? "s" : ""} won`,
-    moneyWon: playerSkins[p.playerId] ?? 0,
-    skinsWon: playerSkins[p.playerId] ?? 0,
-  }));
+  const playerStandings = players.map((p) => {
+    const count = Math.round(playerSkinCount[p.playerId] ?? 0);
+    return {
+      playerId: p.playerId,
+      playerName: playerNames[p.playerId] ?? "",
+      status: `${count} skin${count !== 1 ? "s" : ""} won`,
+      moneyWon: playerMoney[p.playerId] ?? 0,
+      skinsWon: count,
+    };
+  });
 
   return { description, carryover, playerStandings };
 }
