@@ -169,6 +169,11 @@ function computeSegmentMultiplayer(
   const leaderName = leaderId != null ? `${playerNames[leaderId]} leads (${maxWins} holes)` : "All square";
 
   const moneyMap: Record<number, number> = {};
+  if (leaderId != null) {
+    const losers = players.filter((p) => p.playerId !== leaderId);
+    moneyMap[leaderId] = stake * losers.length;
+    losers.forEach((p) => (moneyMap[p.playerId] = -stake));
+  }
   return { name: "", stake, status: leaderName, leaderId, leaderName, margin: maxWins, moneyMap };
 }
 

@@ -94,8 +94,11 @@ export default function HoleEntry() {
     await updateRound.mutateAsync({ id: roundId, data: { currentHole: hole } });
   };
 
-  const handlePrevHole = () => {
-    if (currentHole > 1) goToHole(currentHole - 1);
+  const handlePrevHole = async () => {
+    if (currentHole > 1) {
+      await handleSaveHole();
+      await goToHole(currentHole - 1);
+    }
   };
 
   const handleNextHole = async () => {

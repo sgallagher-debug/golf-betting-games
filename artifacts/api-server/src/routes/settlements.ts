@@ -3,10 +3,16 @@ import { db, settlementsTable, playersTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { computeSettlement } from "../lib/rules/engine";
 
+function parseId(raw: string | undefined): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 const router = Router();
 
 router.get("/rounds/:roundId/settlements", async (req, res) => {
-  const roundId = Number(req.params.roundId);
+  const roundId = parseId(req.params.roundId);
+  if (!roundId) { res.status(400).json({ error: "Invalid roundId" }); return; }
   const records = await db
     .select({ s: settlementsTable, p: playersTable })
     .from(settlementsTable)
@@ -24,7 +30,8 @@ router.get("/rounds/:roundId/settlements", async (req, res) => {
 });
 
 router.post("/rounds/:roundId/settlements", async (req, res) => {
-  const roundId = Number(req.params.roundId);
+  const roundId = parseId(req.params.roundId);
+  if (!roundId) { res.status(400).json({ error: "Invalid roundId" }); return; }
   const settlement = await computeSettlement(roundId);
 
   await db.delete(settlementsTable).where(eq(settlementsTable.roundId, roundId));
@@ -51,8 +58,9 @@ router.post("/rounds/:roundId/settlements", async (req, res) => {
 });
 
 router.post("/rounds/:roundId/settlements/:playerId/mark-paid", async (req, res) => {
-  const roundId = Number(req.params.roundId);
-  const playerId = Number(req.params.playerId);
+  const roundId = parseId(req.params.roundId);
+  const playerId = parseId(req.params.playerId);
+  if (!roundId || !playerId) { res.status(400).json({ error: "Invalid roundId or playerId" }); return; }
 
   const [record] = await db
     .update(settlementsTable)
