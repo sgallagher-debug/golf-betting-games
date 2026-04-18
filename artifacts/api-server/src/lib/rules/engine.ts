@@ -7,6 +7,7 @@ import { computeQuotaStandings } from "./quota";
 import { computeMatchPlayStandings } from "./matchplay";
 import { computeBestBallStandings } from "./bestball";
 import { computeStrokePlayStandings } from "./strokeplay";
+import type { ScoredHole } from "./types";
 
 export async function computeStandings(roundId: number) {
   const [round] = await db.select().from(roundsTable).where(eq(roundsTable.id, roundId));
@@ -31,8 +32,7 @@ export async function computeStandings(roundId: number) {
     holes = await db.select().from(courseHolesTable).where(eq(courseHolesTable.courseId, round.courseId));
   }
 
-  // Add player names to scores
-  const scoresWithNames = scores.map((s) => ({ ...s, playerName: playerNames[s.playerId] ?? "" }));
+  const scoresWithNames: ScoredHole[] = scores.map((s) => ({ ...s, playerName: playerNames[s.playerId] ?? "" }));
 
   const gameStandings = [];
   let skinsCarryover: number | null = null;
@@ -42,31 +42,34 @@ export async function computeStandings(roundId: number) {
 
     switch (game.gameType) {
       case "nassau":
-        standing = computeNassauStandings(game, scoresWithNames as any, players, playerNames, holes as any);
+        standing = computeNassauStandings(game, scoresWithNames, players, playerNames, holes);
         break;
       case "skins": {
-        const skinsResult = computeSkinsStandings(game, scoresWithNames as any, players, playerNames, holes as any);
+        const skinsResult = computeSkinsStandings(game, scoresWithNames, players, playerNames, holes);
         skinsCarryover = skinsResult.carryover;
         standing = { description: skinsResult.description, playerStandings: skinsResult.playerStandings };
         break;
       }
       case "dots":
-        standing = computeDotsStandings(game, events as any, players, playerNames);
+        standing = computeDotsStandings(game, events, players, playerNames);
         break;
       case "quota":
-        standing = computeQuotaStandings(game, scoresWithNames as any, players, playerNames, holes as any);
+        standing = computeQuotaStandings(game, scoresWithNames, players, playerNames, holes);
         break;
       case "match_play":
-        standing = computeMatchPlayStandings(game, scoresWithNames as any, players, playerNames, holes as any);
+        standing = computeMatchPlayStandings(game, scoresWithNames, players, playerNames, holes);
         break;
       case "best_ball":
-        standing = computeBestBallStandings(game, scoresWithNames as any, players, playerNames, holes as any);
+        standing = computeBestBallStandings(game, scoresWithNames, players, playerNames, holes);
         break;
       case "stroke_play":
-        standing = computeStrokePlayStandings(game, scoresWithNames as any, players, playerNames);
+        standing = computeStrokePlayStandings(game, scoresWithNames, players, playerNames);
         break;
       default:
-        standing = { description: "Unknown game type", playerStandings: players.map((p) => ({ playerId: p.playerId, playerName: playerNames[p.playerId], status: "", moneyWon: 0 })) };
+        standing = {
+          description: "Unknown game type",
+          playerStandings: players.map((p) => ({ playerId: p.playerId, playerName: playerNames[p.playerId] ?? "", status: "", moneyWon: 0 })),
+        };
     }
 
     gameStandings.push({
@@ -77,7 +80,6 @@ export async function computeStandings(roundId: number) {
     });
   }
 
-  // Compute money board — net of all games
   const moneyBoard: Record<number, number> = {};
   players.forEach((p) => (moneyBoard[p.playerId] = 0));
   gameStandings.forEach((gs) => {
@@ -92,7 +94,7 @@ export async function computeStandings(roundId: number) {
     gameStandings,
     moneyBoard: players.map((p) => ({
       playerId: p.playerId,
-      playerName: playerNames[p.playerId],
+      playerName: playerNames[p.playerId] ?? "",
       netAmount: moneyBoard[p.playerId] ?? 0,
     })),
     skinsCarryover,
@@ -101,10 +103,8 @@ export async function computeStandings(roundId: number) {
 
 export async function computeSettlement(roundId: number) {
   const standings = await computeStandings(roundId);
-
   const { gameStandings, moneyBoard } = standings;
 
-  // Compute minimal transactions to settle debts
   const balances = [...moneyBoard].map((b) => ({ ...b }));
   const transactions: { fromPlayerId: number; fromPlayerName: string; toPlayerId: number; toPlayerName: string; amount: number }[] = [];
 
@@ -116,13 +116,14 @@ export async function computeSettlement(roundId: number) {
   while (i < payers.length && j < payees.length) {
     const payer = payers[i];
     const payee = payees[j];
+    if (!payer || !payee) break;
     const amount = Math.min(Math.abs(payer.netAmount), payee.netAmount);
     if (amount > 0.01) {
       transactions.push({
         fromPlayerId: payer.playerId,
-        fromPlayerName: payer.playerName,
+        fromPlayerName: payer.playerName ?? "",
         toPlayerId: payee.playerId,
-        toPlayerName: payee.playerName,
+        toPlayerName: payee.playerName ?? "",
         amount: Math.round(amount * 100) / 100,
       });
     }

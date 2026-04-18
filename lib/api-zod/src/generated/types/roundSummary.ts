@@ -13,6 +13,7 @@ export interface RoundSummary {
   date: Date;
   holeCount: number;
   status: RoundSummaryStatus;
+  currentHole: number;
   playerNames: string[];
   gameTypes: string[];
   createdAt: Date;

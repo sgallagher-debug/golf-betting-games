@@ -1,4 +1,4 @@
-import type { HoleScore, CourseHole, RoundPlayer, Game } from "@workspace/db";
+import type { RoundPlayer, CourseHole, Game, ScoredHole } from "./types";
 
 interface NassauSettings {
   pressAllowed?: boolean;
@@ -13,7 +13,7 @@ interface NassauSettings {
 
 interface HoleResult {
   holeNumber: number;
-  winner: number | null; // playerId or null for tie
+  winner: number | null;
   par: number;
 }
 
@@ -29,7 +29,7 @@ interface SegmentResult {
 
 function computeHoleWinner(
   holeNumber: number,
-  scores: HoleScore[],
+  scores: ScoredHole[],
   players: RoundPlayer[],
   holes: CourseHole[],
   scoringMode: string
@@ -43,7 +43,6 @@ function computeHoleWinner(
   }
 
   const playerScores = holeScores.map((s) => {
-    const rp = players.find((p) => p.playerId === s.playerId);
     const score = scoringMode === "net" && s.netScore != null ? s.netScore : s.grossScore;
     return { playerId: s.playerId, score };
   });
@@ -65,11 +64,10 @@ function computeSegment(
   }
 
   const [p1, p2] = players;
-  let score = 0; // positive = p1 up
+  let score = 0;
   for (const r of holeResults) {
     if (r.winner === p1.playerId) score++;
     else if (r.winner === p2.playerId) score--;
-    // tie: no change
   }
 
   let leaderId: number | null = null;
@@ -83,8 +81,7 @@ function computeSegment(
   }
 
   const moneyMap: Record<number, number> = {};
-  if (leaderId != null && holeResults.length > 0) {
-    const allHolesPlayed = holeResults.every((r) => r.winner !== undefined);
+  if (leaderId != null) {
     moneyMap[leaderId] = stake;
     const loserId = leaderId === p1.playerId ? p2.playerId : p1.playerId;
     moneyMap[loserId] = -stake;
@@ -116,7 +113,7 @@ function computeSegmentMultiplayer(
 
 export function computeNassauStandings(
   game: Game,
-  scores: HoleScore[],
+  scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>,
   holes: CourseHole[]
@@ -132,12 +129,8 @@ export function computeNassauStandings(
   const frontHoles = allHoles.slice(0, 9);
   const backHoles = allHoles.slice(9, 18);
 
-  const holeResultsFront = frontHoles.map((h) =>
-    computeHoleWinner(h, scores, players, holes, game.scoringMode)
-  );
-  const holeResultsBack = backHoles.map((h) =>
-    computeHoleWinner(h, scores, players, holes, game.scoringMode)
-  );
+  const holeResultsFront = frontHoles.map((h) => computeHoleWinner(h, scores, players, holes, game.scoringMode));
+  const holeResultsBack = backHoles.map((h) => computeHoleWinner(h, scores, players, holes, game.scoringMode));
   const holeResultsAll = [...holeResultsFront, ...holeResultsBack];
 
   const front = computeSegment(holeResultsFront, players, playerNames, frontStake, tiePushes);
@@ -160,7 +153,7 @@ export function computeNassauStandings(
   const description = `Front: ${front.status} | Back: ${back.status} | Overall: ${overall.status}`;
   const playerStandings = players.map((p) => ({
     playerId: p.playerId,
-    playerName: playerNames[p.playerId],
+    playerName: playerNames[p.playerId] ?? "",
     status: `Front: ${front.leaderId === p.playerId ? "UP" : front.leaderId == null ? "AS" : "DOWN"} | Back: ${back.leaderId === p.playerId ? "UP" : back.leaderId == null ? "AS" : "DOWN"}`,
     moneyWon: netMoney[p.playerId] ?? 0,
   }));

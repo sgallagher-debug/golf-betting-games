@@ -871,6 +871,8 @@ components:
         status:
           type: string
           enum: [setup, active, complete]
+        currentHole:
+          type: integer
         playerNames:
           type: array
           items:
@@ -887,6 +889,7 @@ components:
         - date
         - holeCount
         - status
+        - currentHole
         - playerNames
         - gameTypes
         - createdAt

@@ -1,11 +1,11 @@
-import type { HoleScore, CourseHole, RoundPlayer, Game } from "@workspace/db";
+import type { CourseHole, RoundPlayer, Game, ScoredHole } from "./types";
 
 export function computeMatchPlayStandings(
   game: Game,
-  scores: HoleScore[],
+  scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>,
-  holes: CourseHole[]
+  _holes: CourseHole[]
 ): { description: string; playerStandings: { playerId: number; playerName: string; status: string; moneyWon: number }[] } {
   const stake = game.stakeAmount;
   const holeCount = 18;
@@ -13,12 +13,12 @@ export function computeMatchPlayStandings(
   if (players.length !== 2) {
     return {
       description: "Match play requires exactly 2 players",
-      playerStandings: players.map((p) => ({ playerId: p.playerId, playerName: playerNames[p.playerId], status: "", moneyWon: 0 })),
+      playerStandings: players.map((p) => ({ playerId: p.playerId, playerName: playerNames[p.playerId] ?? "", status: "", moneyWon: 0 })),
     };
   }
 
   const [p1, p2] = players;
-  let holesUp = 0; // positive = p1 up
+  let holesUp = 0;
   const maxHole = Math.max(...scores.map((s) => s.holeNumber), 0);
 
   for (let holeNum = 1; holeNum <= maxHole; holeNum++) {
@@ -34,7 +34,6 @@ export function computeMatchPlayStandings(
 
     if (score1 < score2) holesUp++;
     else if (score2 < score1) holesUp--;
-    // tie: no change
   }
 
   const holesRemaining = holeCount - maxHole;
@@ -44,21 +43,21 @@ export function computeMatchPlayStandings(
   if (holesUp > 0) {
     leaderId = p1.playerId;
     if (holesUp > holesRemaining) {
-      description = `${playerNames[p1.playerId]} wins ${holesUp} & ${holesRemaining}`;
+      description = `${playerNames[p1.playerId] ?? ""} wins ${holesUp} & ${holesRemaining}`;
     } else if (holesRemaining === 0) {
-      description = `${playerNames[p1.playerId]} wins ${holesUp} UP`;
+      description = `${playerNames[p1.playerId] ?? ""} wins ${holesUp} UP`;
     } else {
-      description = `${playerNames[p1.playerId]} ${holesUp} UP (${holesRemaining} to play)`;
+      description = `${playerNames[p1.playerId] ?? ""} ${holesUp} UP (${holesRemaining} to play)`;
     }
   } else if (holesUp < 0) {
     leaderId = p2.playerId;
     const abs = Math.abs(holesUp);
     if (abs > holesRemaining) {
-      description = `${playerNames[p2.playerId]} wins ${abs} & ${holesRemaining}`;
+      description = `${playerNames[p2.playerId] ?? ""} wins ${abs} & ${holesRemaining}`;
     } else if (holesRemaining === 0) {
-      description = `${playerNames[p2.playerId]} wins ${abs} UP`;
+      description = `${playerNames[p2.playerId] ?? ""} wins ${abs} UP`;
     } else {
-      description = `${playerNames[p2.playerId]} ${abs} UP (${holesRemaining} to play)`;
+      description = `${playerNames[p2.playerId] ?? ""} ${abs} UP (${holesRemaining} to play)`;
     }
   } else {
     description = `All square (${holesRemaining} to play)`;
@@ -76,7 +75,7 @@ export function computeMatchPlayStandings(
 
   const playerStandings = players.map((p) => ({
     playerId: p.playerId,
-    playerName: playerNames[p.playerId],
+    playerName: playerNames[p.playerId] ?? "",
     status: leaderId === p.playerId ? `${Math.abs(holesUp)} UP` : leaderId == null ? "A/S" : `${Math.abs(holesUp)} DN`,
     moneyWon: moneyMap[p.playerId] ?? 0,
   }));

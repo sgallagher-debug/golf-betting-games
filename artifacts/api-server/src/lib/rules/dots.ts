@@ -1,4 +1,4 @@
-import type { GameEvent, RoundPlayer, Game } from "@workspace/db";
+import type { GameEvent, RoundPlayer, Game } from "./types";
 
 interface DotsSettings {
   dotValue?: number;
@@ -24,7 +24,6 @@ export function computeDotsStandings(
 
   relevantEvents.forEach((e) => {
     if (e.eventType === "snake") {
-      // Snake (3-putt) subtracts from player and adds to others
       players.forEach((p) => {
         if (p.playerId === e.playerId) {
           playerDots[p.playerId] = (playerDots[p.playerId] ?? 0) - e.value;
@@ -35,12 +34,11 @@ export function computeDotsStandings(
     }
   });
 
-  const totalDots = Object.values(playerDots).reduce((a, b) => a + Math.abs(b), 0);
-  const description = `${relevantEvents.length} events recorded | ${dotValue.toFixed(0)}/dot`;
+  const description = `${relevantEvents.length} events recorded | $${dotValue.toFixed(0)}/dot`;
 
   const playerStandings = players.map((p) => ({
     playerId: p.playerId,
-    playerName: playerNames[p.playerId],
+    playerName: playerNames[p.playerId] ?? "",
     status: `${playerDots[p.playerId] ?? 0} dot${Math.abs(playerDots[p.playerId] ?? 0) !== 1 ? "s" : ""}`,
     moneyWon: (playerDots[p.playerId] ?? 0) * dotValue,
   }));

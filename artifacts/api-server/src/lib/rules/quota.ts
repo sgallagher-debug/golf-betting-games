@@ -1,17 +1,8 @@
-import type { HoleScore, CourseHole, RoundPlayer, Game } from "@workspace/db";
+import type { CourseHole, RoundPlayer, Game, ScoredHole } from "./types";
 
 interface QuotaSettings {
   quotaTarget?: number;
 }
-
-const STABLEFORD_POINTS: Record<number, number> = {
-  [-3]: 8, // albatross
-  [-2]: 8, // eagle
-  [-1]: 4, // birdie
-  [0]: 2,  // par
-  [1]: 1,  // bogey
-  [2]: 0,  // double bogey or worse
-};
 
 function getPoints(score: number, par: number): number {
   const diff = score - par;
@@ -24,13 +15,12 @@ function getPoints(score: number, par: number): number {
 }
 
 function defaultQuota(handicap: number | null): number {
-  // Standard quota formula: 36 - handicap
   return 36 - (handicap ?? 18);
 }
 
 export function computeQuotaStandings(
   game: Game,
-  scores: HoleScore[],
+  scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>,
   holes: CourseHole[]
@@ -54,7 +44,7 @@ export function computeQuotaStandings(
 
   const margins: Record<number, number> = {};
   players.forEach((p) => {
-    margins[p.playerId] = playerPoints[p.playerId] - playerQuotas[p.playerId];
+    margins[p.playerId] = (playerPoints[p.playerId] ?? 0) - (playerQuotas[p.playerId] ?? 0);
   });
 
   const maxMargin = Math.max(...Object.values(margins));
@@ -75,14 +65,14 @@ export function computeQuotaStandings(
   }
 
   const description = players.map((p) => {
-    const m = margins[p.playerId];
-    return `${playerNames[p.playerId]}: ${m >= 0 ? "+" : ""}${m} to quota`;
+    const m = margins[p.playerId] ?? 0;
+    return `${playerNames[p.playerId] ?? ""}: ${m >= 0 ? "+" : ""}${m} to quota`;
   }).join(" | ");
 
   const playerStandings = players.map((p) => ({
     playerId: p.playerId,
-    playerName: playerNames[p.playerId],
-    status: `${playerPoints[p.playerId]} pts (quota ${playerQuotas[p.playerId]}, ${margins[p.playerId] >= 0 ? "+" : ""}${margins[p.playerId]})`,
+    playerName: playerNames[p.playerId] ?? "",
+    status: `${playerPoints[p.playerId] ?? 0} pts (quota ${playerQuotas[p.playerId] ?? 0}, ${(margins[p.playerId] ?? 0) >= 0 ? "+" : ""}${margins[p.playerId] ?? 0})`,
     moneyWon: moneyMap[p.playerId] ?? 0,
   }));
 

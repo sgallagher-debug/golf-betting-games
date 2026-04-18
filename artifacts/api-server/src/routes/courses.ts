@@ -23,7 +23,10 @@ router.post("/courses", async (req, res) => {
 router.get("/courses/:id", async (req, res) => {
   const { id } = GetCourseParams.parse({ id: Number(req.params.id) });
   const [course] = await db.select().from(coursesTable).where(eq(coursesTable.id, id));
-  if (!course) return res.status(404).json({ error: "Course not found" });
+  if (!course) {
+    res.status(404).json({ error: "Course not found" });
+    return;
+  }
   const holes = await db.select().from(courseHolesTable).where(eq(courseHolesTable.courseId, id)).orderBy(courseHolesTable.holeNumber);
   res.json({ ...course, createdAt: course.createdAt.toISOString(), city: course.city ?? null, state: course.state ?? null, holes });
 });

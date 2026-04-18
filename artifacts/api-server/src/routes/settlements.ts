@@ -27,7 +27,6 @@ router.post("/rounds/:roundId/settlements", async (req, res) => {
   const roundId = Number(req.params.roundId);
   const settlement = await computeSettlement(roundId);
 
-  // Delete existing and replace
   await db.delete(settlementsTable).where(eq(settlementsTable.roundId, roundId));
 
   const records = [];
@@ -38,7 +37,7 @@ router.post("/rounds/:roundId/settlements", async (req, res) => {
       amountWonLost: pt.netAmount,
       settled: false,
     }).returning();
-    records.push({ ...record, playerName: pt.playerName });
+    records.push({ ...record, playerName: pt.playerName ?? "" });
   }
 
   res.json(records.map((r) => ({
@@ -61,7 +60,10 @@ router.post("/rounds/:roundId/settlements/:playerId/mark-paid", async (req, res)
     .where(and(eq(settlementsTable.roundId, roundId), eq(settlementsTable.playerId, playerId)))
     .returning();
 
-  if (!record) return res.status(404).json({ error: "Settlement not found" });
+  if (!record) {
+    res.status(404).json({ error: "Settlement not found" });
+    return;
+  }
 
   const [player] = await db.select().from(playersTable).where(eq(playersTable.id, playerId));
 

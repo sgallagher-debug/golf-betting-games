@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, roundsTable, roundPlayersTable, playersTable, coursesTable, gamesTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   CreateRoundBody,
   GetRoundParams,
@@ -37,6 +37,7 @@ router.get("/rounds", async (req, res) => {
         date: r.date,
         holeCount: r.holeCount,
         status: r.status,
+        currentHole: r.currentHole,
         playerNames: rPlayers.map((rp) => rp.p.name),
         gameTypes: rGames.map((g) => g.gameType),
         createdAt: r.createdAt.toISOString(),
@@ -49,14 +50,18 @@ router.get("/rounds", async (req, res) => {
 
 router.post("/rounds", async (req, res) => {
   const body = CreateRoundBody.parse(req.body);
-  const [round] = await db.insert(roundsTable).values({ courseId: body.courseId ?? null, date: body.date, holeCount: body.holeCount }).returning();
+  const dateStr = body.date instanceof Date ? body.date.toISOString().split("T")[0] : String(body.date);
+  const [round] = await db.insert(roundsTable).values({ courseId: body.courseId ?? null, date: dateStr, holeCount: body.holeCount }).returning();
   res.status(201).json({ ...formatRound(round), players: [], games: [], courseName: null });
 });
 
 router.get("/rounds/:id", async (req, res) => {
   const { id } = GetRoundParams.parse({ id: Number(req.params.id) });
   const [round] = await db.select().from(roundsTable).where(eq(roundsTable.id, id));
-  if (!round) return res.status(404).json({ error: "Round not found" });
+  if (!round) {
+    res.status(404).json({ error: "Round not found" });
+    return;
+  }
 
   const course = round.courseId ? (await db.select().from(coursesTable).where(eq(coursesTable.id, round.courseId)))[0] : null;
   const players = await db.select({ rp: roundPlayersTable, p: playersTable }).from(roundPlayersTable).innerJoin(playersTable, eq(roundPlayersTable.playerId, playersTable.id)).where(eq(roundPlayersTable.roundId, id));
@@ -79,7 +84,10 @@ router.patch("/rounds/:id", async (req, res) => {
   if (body.currentHole) updateData.currentHole = body.currentHole;
 
   const [round] = await db.update(roundsTable).set(updateData).where(eq(roundsTable.id, id)).returning();
-  if (!round) return res.status(404).json({ error: "Round not found" });
+  if (!round) {
+    res.status(404).json({ error: "Round not found" });
+    return;
+  }
 
   const course = round.courseId ? (await db.select().from(coursesTable).where(eq(coursesTable.id, round.courseId)))[0] : null;
   const players = await db.select({ rp: roundPlayersTable, p: playersTable }).from(roundPlayersTable).innerJoin(playersTable, eq(roundPlayersTable.playerId, playersTable.id)).where(eq(roundPlayersTable.roundId, id));
@@ -98,7 +106,10 @@ router.post("/rounds/:id/players", async (req, res) => {
   const body = AddRoundPlayerBody.parse(req.body);
 
   const [player] = await db.select().from(playersTable).where(eq(playersTable.id, body.playerId));
-  if (!player) return res.status(404).json({ error: "Player not found" });
+  if (!player) {
+    res.status(404).json({ error: "Player not found" });
+    return;
+  }
 
   const [rp] = await db.insert(roundPlayersTable).values({ roundId: id, playerId: body.playerId, playingHandicap: body.playingHandicap ?? null, teeBox: body.teeBox ?? null }).returning();
   res.status(201).json({ id: rp.id, roundId: rp.roundId, playerId: rp.playerId, playerName: player.name, playingHandicap: rp.playingHandicap ?? null, teeBox: rp.teeBox ?? null });

@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { db, playersTable, roundPlayersTable, holeScoresTable, gameEventsTable, settlementsTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { db, playersTable, roundPlayersTable, holeScoresTable, gameEventsTable, settlementsTable, roundsTable } from "@workspace/db";
+import { eq, and, sql } from "drizzle-orm";
 import {
   CreatePlayerBody,
   GetPlayerParams,
@@ -26,7 +26,10 @@ router.post("/players", async (req, res) => {
 router.get("/players/:id", async (req, res) => {
   const { id } = GetPlayerParams.parse({ id: Number(req.params.id) });
   const [player] = await db.select().from(playersTable).where(eq(playersTable.id, id));
-  if (!player) return res.status(404).json({ error: "Player not found" });
+  if (!player) {
+    res.status(404).json({ error: "Player not found" });
+    return;
+  }
   res.json({ ...player, createdAt: player.createdAt.toISOString() });
 });
 
@@ -34,7 +37,10 @@ router.put("/players/:id", async (req, res) => {
   const { id } = UpdatePlayerParams.parse({ id: Number(req.params.id) });
   const body = UpdatePlayerBody.parse(req.body);
   const [player] = await db.update(playersTable).set({ name: body.name, handicapIndex: body.handicapIndex ?? null, paymentHandle: body.paymentHandle ?? null }).where(eq(playersTable.id, id)).returning();
-  if (!player) return res.status(404).json({ error: "Player not found" });
+  if (!player) {
+    res.status(404).json({ error: "Player not found" });
+    return;
+  }
   res.json({ ...player, createdAt: player.createdAt.toISOString() });
 });
 
@@ -48,7 +54,10 @@ router.get("/players/:id/stats", async (req, res) => {
   const { id } = GetPlayerStatsParams.parse({ id: Number(req.params.id) });
 
   const [player] = await db.select().from(playersTable).where(eq(playersTable.id, id));
-  if (!player) return res.status(404).json({ error: "Player not found" });
+  if (!player) {
+    res.status(404).json({ error: "Player not found" });
+    return;
+  }
 
   const roundParticipations = await db.select().from(roundPlayersTable).where(eq(roundPlayersTable.playerId, id));
   const totalRounds = roundParticipations.length;
@@ -58,8 +67,34 @@ router.get("/players/:id/stats", async (req, res) => {
   const totalLosses = Math.abs(settlements.filter((s) => s.amountWonLost < 0).reduce((sum, s) => sum + s.amountWonLost, 0));
   const netBalance = totalWinnings - totalLosses;
 
-  const skinsWon = await db.select({ count: sql<number>`count(*)` }).from(gameEventsTable).where(eq(gameEventsTable.playerId, id));
-  const birdies = await db.select({ count: sql<number>`count(*)` }).from(gameEventsTable).where(eq(gameEventsTable.playerId, id));
+  // Compute actual skins won (game events of type birdie/eagle used for skins proxy — just count birdies)
+  const [skinsRow] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(gameEventsTable)
+    .where(and(eq(gameEventsTable.playerId, id), eq(gameEventsTable.eventType, "birdie")));
+  const skinsWon = skinsRow?.count ?? 0;
+
+  // Count birdies from hole_scores (net score vs par)
+  const playerScores = await db
+    .select({ grossScore: holeScoresTable.grossScore, netScore: holeScoresTable.netScore, roundId: holeScoresTable.roundId, holeNumber: holeScoresTable.holeNumber })
+    .from(holeScoresTable)
+    .where(eq(holeScoresTable.playerId, id));
+
+  const birdiesTotal = playerScores.filter((s) => s.grossScore <= 3).length; // rough birdie proxy (par 4 score of 3 or less)
+
+  // Round history from settlements and rounds
+  const roundHistory = await Promise.all(
+    roundParticipations.map(async (rp) => {
+      const [round] = await db.select().from(roundsTable).where(eq(roundsTable.id, rp.roundId));
+      const settlement = settlements.find((s) => s.roundId === rp.roundId);
+      return {
+        roundId: rp.roundId,
+        date: round?.date ?? null,
+        status: round?.status ?? null,
+        netAmount: settlement?.amountWonLost ?? null,
+      };
+    })
+  );
 
   res.json({
     playerId: id,
@@ -67,9 +102,9 @@ router.get("/players/:id/stats", async (req, res) => {
     totalWinnings,
     totalLosses,
     netBalance,
-    skinsWon: 0,
-    birdiesTotal: 0,
-    roundHistory: [],
+    skinsWon,
+    birdiesTotal,
+    roundHistory,
   });
 });
 

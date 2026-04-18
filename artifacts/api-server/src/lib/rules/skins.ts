@@ -1,4 +1,4 @@
-import type { HoleScore, CourseHole, RoundPlayer, Game } from "@workspace/db";
+import type { CourseHole, RoundPlayer, Game, ScoredHole } from "./types";
 
 interface SkinsSettings {
   skinValue?: number;
@@ -8,7 +8,7 @@ interface SkinsSettings {
 
 export function computeSkinsStandings(
   game: Game,
-  scores: HoleScore[],
+  scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>,
   holes: CourseHole[]
@@ -44,7 +44,6 @@ export function computeSkinsStandings(
     const minScore = Math.min(...playerScores.map((p) => p.score));
     const winners = playerScores.filter((p) => p.score === minScore);
 
-    // Check birdie required
     if (birdieRequired && minScore >= par) {
       if (tiesCarryOver) potValue += skinValue;
       else potValue = skinValue;
@@ -65,12 +64,11 @@ export function computeSkinsStandings(
     }
   }
 
-  const totalSkins = Object.values(playerSkins).reduce((a, b) => a + b, 0);
   const description = `${Object.values(playerSkins).reduce((sum, s) => sum + (s > 0 ? 1 : 0), 0)} skins awarded${carryover > 0 ? ` | $${carryover.toFixed(0)} carrying over` : ""}`;
 
   const playerStandings = players.map((p) => ({
     playerId: p.playerId,
-    playerName: playerNames[p.playerId],
+    playerName: playerNames[p.playerId] ?? "",
     status: `${playerSkins[p.playerId] ?? 0} skin${(playerSkins[p.playerId] ?? 0) !== 1 ? "s" : ""} won`,
     moneyWon: playerSkins[p.playerId] ?? 0,
     skinsWon: playerSkins[p.playerId] ?? 0,

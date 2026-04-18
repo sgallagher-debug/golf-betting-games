@@ -1,4 +1,4 @@
-import type { HoleScore, RoundPlayer, Game } from "@workspace/db";
+import type { RoundPlayer, Game, ScoredHole } from "./types";
 
 interface StrokePlaySettings {
   payoutStructure?: "winner_take_all" | "top_three" | "per_stroke";
@@ -6,7 +6,7 @@ interface StrokePlaySettings {
 
 export function computeStrokePlayStandings(
   game: Game,
-  scores: HoleScore[],
+  scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>
 ): { description: string; playerStandings: { playerId: number; playerName: string; status: string; moneyWon: number }[] } {
@@ -27,7 +27,7 @@ export function computeStrokePlayStandings(
   const moneyMap: Record<number, number> = {};
   players.forEach((p) => (moneyMap[p.playerId] = 0));
 
-  const hasAllScores = players.every((p) => playerTotals[p.playerId] > 0);
+  const hasAllScores = players.every((p) => (playerTotals[p.playerId] ?? 0) > 0);
 
   if (hasAllScores) {
     if (payout === "winner_take_all") {
@@ -42,12 +42,12 @@ export function computeStrokePlayStandings(
     }
   }
 
-  const description = ranked.map((p, i) => `${i + 1}. ${playerNames[p.playerId]} (${playerTotals[p.playerId]})`).join(" | ");
+  const description = ranked.map((p, i) => `${i + 1}. ${playerNames[p.playerId] ?? ""} (${playerTotals[p.playerId] ?? 0})`).join(" | ");
 
   const playerStandings = players.map((p) => ({
     playerId: p.playerId,
-    playerName: playerNames[p.playerId],
-    status: `Total: ${playerTotals[p.playerId]}`,
+    playerName: playerNames[p.playerId] ?? "",
+    status: `Total: ${playerTotals[p.playerId] ?? 0}`,
     moneyWon: moneyMap[p.playerId] ?? 0,
   }));
 

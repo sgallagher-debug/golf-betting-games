@@ -1,4 +1,4 @@
-import type { HoleScore, CourseHole, RoundPlayer, Game } from "@workspace/db";
+import type { CourseHole, RoundPlayer, Game, ScoredHole } from "./types";
 
 interface BestBallSettings {
   teamA?: number[];
@@ -7,10 +7,10 @@ interface BestBallSettings {
 
 export function computeBestBallStandings(
   game: Game,
-  scores: HoleScore[],
+  scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>,
-  holes: CourseHole[]
+  _holes: CourseHole[]
 ): { description: string; playerStandings: { playerId: number; playerName: string; status: string; moneyWon: number }[] } {
   const settings = (game.settings ?? {}) as BestBallSettings;
   const stake = game.stakeAmount;
@@ -18,8 +18,8 @@ export function computeBestBallStandings(
   const teamA = settings.teamA ?? players.slice(0, 2).map((p) => p.playerId);
   const teamB = settings.teamB ?? players.slice(2).map((p) => p.playerId);
 
-  const teamANames = teamA.map((id) => playerNames[id]).join(" & ");
-  const teamBNames = teamB.map((id) => playerNames[id]).join(" & ");
+  const teamANames = teamA.map((id) => playerNames[id] ?? "").join(" & ");
+  const teamBNames = teamB.map((id) => playerNames[id] ?? "").join(" & ");
 
   let teamAHoles = 0;
   let teamBHoles = 0;
@@ -73,7 +73,7 @@ export function computeBestBallStandings(
     const inTeamA = teamA.includes(p.playerId);
     return {
       playerId: p.playerId,
-      playerName: playerNames[p.playerId],
+      playerName: playerNames[p.playerId] ?? "",
       status: `Team ${inTeamA ? "A" : "B"} (${inTeamA ? teamAHoles : teamBHoles} holes)`,
       moneyWon: moneyMap[p.playerId] ?? 0,
     };
