@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, playersTable, roundPlayersTable, holeScoresTable, settlementsTable, roundsTable, courseHolesTable, gamesTable } from "@workspace/db";
+import { db, playersTable, roundPlayersTable, holeScoresTable, settlementsTable, roundsTable, courseHolesTable, gamesTable, coursesTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { computeSkinsStandings } from "../lib/rules/skins";
 import {
@@ -112,19 +112,36 @@ router.get("/players/:id/stats", async (req, res) => {
     }
   }
 
-  // Round history from settlements and rounds
   const roundHistory = await Promise.all(
     roundParticipations.map(async (rp) => {
       const [round] = await db.select().from(roundsTable).where(eq(roundsTable.id, rp.roundId));
-      const settlement = settlements.find((s) => s.roundId === rp.roundId);
+      if (!round) return null;
+
+      const [course] = round.courseId
+        ? await db.select().from(coursesTable).where(eq(coursesTable.id, round.courseId))
+        : [];
+
+      const roundPlayerRows = await db
+        .select({ p: playersTable })
+        .from(roundPlayersTable)
+        .innerJoin(playersTable, eq(roundPlayersTable.playerId, playersTable.id))
+        .where(eq(roundPlayersTable.roundId, rp.roundId));
+
+      const games = await db.select({ gameType: gamesTable.gameType }).from(gamesTable).where(eq(gamesTable.roundId, rp.roundId));
+
       return {
-        roundId: rp.roundId,
-        date: round?.date ?? null,
-        status: round?.status ?? null,
-        netAmount: settlement?.amountWonLost ?? null,
+        id: round.id,
+        courseName: course?.name ?? null,
+        date: round.date,
+        holeCount: round.holeCount,
+        status: round.status,
+        currentHole: round.currentHole,
+        playerNames: roundPlayerRows.map((r) => r.p.name),
+        gameTypes: games.map((g) => g.gameType),
+        createdAt: round.createdAt.toISOString(),
       };
     })
-  );
+  ).then((rows) => rows.filter(Boolean));
 
   res.json({
     playerId: id,
