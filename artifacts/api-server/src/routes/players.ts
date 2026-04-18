@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { db, playersTable, roundPlayersTable, holeScoresTable, gameEventsTable, settlementsTable, roundsTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { db, playersTable, roundPlayersTable, holeScoresTable, settlementsTable, roundsTable, courseHolesTable, gamesTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+import { computeSkinsStandings } from "../lib/rules/skins";
 import {
   CreatePlayerBody,
   GetPlayerParams,
@@ -67,20 +68,49 @@ router.get("/players/:id/stats", async (req, res) => {
   const totalLosses = Math.abs(settlements.filter((s) => s.amountWonLost < 0).reduce((sum, s) => sum + s.amountWonLost, 0));
   const netBalance = totalWinnings - totalLosses;
 
-  // Compute actual skins won (game events of type birdie/eagle used for skins proxy — just count birdies)
-  const [skinsRow] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(gameEventsTable)
-    .where(and(eq(gameEventsTable.playerId, id), eq(gameEventsTable.eventType, "birdie")));
-  const skinsWon = skinsRow?.count ?? 0;
-
-  // Count birdies from hole_scores (net score vs par)
-  const playerScores = await db
-    .select({ grossScore: holeScoresTable.grossScore, netScore: holeScoresTable.netScore, roundId: holeScoresTable.roundId, holeNumber: holeScoresTable.holeNumber })
+  // Count birdies from hole_scores joined with course_holes for actual par context
+  const playerScoresWithPar = await db
+    .select({
+      grossScore: holeScoresTable.grossScore,
+      netScore: holeScoresTable.netScore,
+      roundId: holeScoresTable.roundId,
+      holeNumber: holeScoresTable.holeNumber,
+      par: courseHolesTable.par,
+    })
     .from(holeScoresTable)
+    .innerJoin(roundsTable, eq(holeScoresTable.roundId, roundsTable.id))
+    .innerJoin(
+      courseHolesTable,
+      and(eq(courseHolesTable.courseId, roundsTable.courseId!), eq(courseHolesTable.holeNumber, holeScoresTable.holeNumber))
+    )
     .where(eq(holeScoresTable.playerId, id));
 
-  const birdiesTotal = playerScores.filter((s) => s.grossScore <= 3).length; // rough birdie proxy (par 4 score of 3 or less)
+  const birdiesTotal = playerScoresWithPar.filter((s) => s.grossScore <= s.par - 1).length;
+
+  // Compute skins won by running the skins engine for each round where there's a skins game
+  let skinsWon = 0;
+  for (const rp of roundParticipations) {
+    const skinsGames = await db.select().from(gamesTable).where(and(eq(gamesTable.roundId, rp.roundId), eq(gamesTable.gameType, "skins")));
+    if (skinsGames.length === 0) continue;
+
+    const [round] = await db.select().from(roundsTable).where(eq(roundsTable.id, rp.roundId));
+    const roundPlayers = await db.select().from(roundPlayersTable).where(eq(roundPlayersTable.roundId, rp.roundId));
+    const allPlayers = await db.select().from(playersTable);
+    const playerNames: Record<number, string> = {};
+    allPlayers.forEach((p) => (playerNames[p.id] = p.name));
+    const roundScores = await db.select().from(holeScoresTable).where(eq(holeScoresTable.roundId, rp.roundId));
+    let courseHoles: typeof courseHolesTable.$inferSelect[] = [];
+    if (round?.courseId) {
+      courseHoles = await db.select().from(courseHolesTable).where(eq(courseHolesTable.courseId, round.courseId));
+    }
+    const scoresWithNames = roundScores.map((s) => ({ ...s, playerName: playerNames[s.playerId] ?? "" }));
+
+    for (const skinsGame of skinsGames) {
+      const result = computeSkinsStandings(skinsGame, scoresWithNames, roundPlayers, playerNames, courseHoles);
+      const ps = result.playerStandings.find((p) => p.playerId === id);
+      skinsWon += ps?.skinsWon ?? 0;
+    }
+  }
 
   // Round history from settlements and rounds
   const roundHistory = await Promise.all(

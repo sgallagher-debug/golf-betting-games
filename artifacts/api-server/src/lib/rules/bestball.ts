@@ -10,7 +10,7 @@ export function computeBestBallStandings(
   scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>,
-  _holes: CourseHole[]
+  holes: CourseHole[]
 ): { description: string; playerStandings: { playerId: number; playerName: string; status: string; moneyWon: number }[] } {
   const settings = (game.settings ?? {}) as BestBallSettings;
   const stake = game.stakeAmount;
@@ -59,7 +59,8 @@ export function computeBestBallStandings(
   const moneyMap: Record<number, number> = {};
   players.forEach((p) => (moneyMap[p.playerId] = 0));
 
-  if (maxHole >= 18) {
+  const holeCount = holes.length > 0 ? Math.max(...holes.map((h) => h.holeNumber)) : 18;
+  if (maxHole >= holeCount) {
     if (diff > 0) {
       teamA.forEach((id) => (moneyMap[id] = stake / teamA.length));
       teamB.forEach((id) => (moneyMap[id] = -stake / teamB.length));

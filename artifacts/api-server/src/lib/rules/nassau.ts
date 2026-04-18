@@ -125,38 +125,63 @@ export function computeNassauStandings(
   const overallStake = settings.overallStake ?? stake;
   const tiePushes = settings.tiePushes ?? false;
 
-  const allHoles = Array.from({ length: 18 }, (_, i) => i + 1);
-  const frontHoles = allHoles.slice(0, 9);
-  const backHoles = allHoles.slice(9, 18);
-
-  const holeResultsFront = frontHoles.map((h) => computeHoleWinner(h, scores, players, holes, game.scoringMode));
-  const holeResultsBack = backHoles.map((h) => computeHoleWinner(h, scores, players, holes, game.scoringMode));
-  const holeResultsAll = [...holeResultsFront, ...holeResultsBack];
-
-  const front = computeSegment(holeResultsFront, players, playerNames, frontStake, tiePushes);
-  const back = computeSegment(holeResultsBack, players, playerNames, backStake, tiePushes);
-  const overall = computeSegment(holeResultsAll, players, playerNames, overallStake, tiePushes);
-
-  front.name = "Front 9";
-  back.name = "Back 9";
-  overall.name = "Overall";
+  const holeCount = holes.length > 0 ? Math.max(...holes.map((h) => h.holeNumber)) : 18;
+  const allHoles = Array.from({ length: holeCount }, (_, i) => i + 1);
 
   const netMoney: Record<number, number> = {};
   players.forEach((p) => (netMoney[p.playerId] = 0));
 
-  [front, back, overall].forEach((seg) => {
-    Object.entries(seg.moneyMap).forEach(([pid, amt]) => {
+  let description: string;
+  let playerStandings: { playerId: number; playerName: string; status: string; moneyWon: number }[];
+
+  if (holeCount <= 9) {
+    // 9-hole round: single Nassau bet (no front/back split)
+    const holeResultsAll = allHoles.map((h) => computeHoleWinner(h, scores, players, holes, game.scoringMode));
+    const overall = computeSegment(holeResultsAll, players, playerNames, overallStake, tiePushes);
+    overall.name = "Overall";
+
+    Object.entries(overall.moneyMap).forEach(([pid, amt]) => {
       netMoney[Number(pid)] = (netMoney[Number(pid)] ?? 0) + amt;
     });
-  });
 
-  const description = `Front: ${front.status} | Back: ${back.status} | Overall: ${overall.status}`;
-  const playerStandings = players.map((p) => ({
-    playerId: p.playerId,
-    playerName: playerNames[p.playerId] ?? "",
-    status: `Front: ${front.leaderId === p.playerId ? "UP" : front.leaderId == null ? "AS" : "DOWN"} | Back: ${back.leaderId === p.playerId ? "UP" : back.leaderId == null ? "AS" : "DOWN"}`,
-    moneyWon: netMoney[p.playerId] ?? 0,
-  }));
+    description = `Overall: ${overall.status}`;
+    playerStandings = players.map((p) => ({
+      playerId: p.playerId,
+      playerName: playerNames[p.playerId] ?? "",
+      status: overall.leaderId === p.playerId ? "UP" : overall.leaderId == null ? "AS" : "DOWN",
+      moneyWon: netMoney[p.playerId] ?? 0,
+    }));
+  } else {
+    // 18-hole round: Front 9, Back 9, Overall
+    const frontHoles = allHoles.slice(0, 9);
+    const backHoles = allHoles.slice(9);
+
+    const holeResultsFront = frontHoles.map((h) => computeHoleWinner(h, scores, players, holes, game.scoringMode));
+    const holeResultsBack = backHoles.map((h) => computeHoleWinner(h, scores, players, holes, game.scoringMode));
+    const holeResultsAll = [...holeResultsFront, ...holeResultsBack];
+
+    const front = computeSegment(holeResultsFront, players, playerNames, frontStake, tiePushes);
+    const back = computeSegment(holeResultsBack, players, playerNames, backStake, tiePushes);
+    const overall = computeSegment(holeResultsAll, players, playerNames, overallStake, tiePushes);
+
+    front.name = "Front 9";
+    back.name = "Back 9";
+    overall.name = "Overall";
+
+    [front, back, overall].forEach((seg) => {
+      Object.entries(seg.moneyMap).forEach(([pid, amt]) => {
+        netMoney[Number(pid)] = (netMoney[Number(pid)] ?? 0) + amt;
+      });
+    });
+
+    description = `Front: ${front.status} | Back: ${back.status} | Overall: ${overall.status}`;
+    playerStandings = players.map((p) => ({
+      playerId: p.playerId,
+      playerName: playerNames[p.playerId] ?? "",
+      status: `Front: ${front.leaderId === p.playerId ? "UP" : front.leaderId == null ? "AS" : "DOWN"} | Back: ${back.leaderId === p.playerId ? "UP" : back.leaderId == null ? "AS" : "DOWN"}`,
+      moneyWon: netMoney[p.playerId] ?? 0,
+    }));
+  }
 
   return { description, playerStandings };
 }

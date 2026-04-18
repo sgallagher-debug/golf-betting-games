@@ -5,10 +5,10 @@ export function computeMatchPlayStandings(
   scores: ScoredHole[],
   players: RoundPlayer[],
   playerNames: Record<number, string>,
-  _holes: CourseHole[]
+  holes: CourseHole[]
 ): { description: string; playerStandings: { playerId: number; playerName: string; status: string; moneyWon: number }[] } {
   const stake = game.stakeAmount;
-  const holeCount = 18;
+  const holeCount = holes.length > 0 ? Math.max(...holes.map((h) => h.holeNumber)) : 18;
 
   if (players.length !== 2) {
     return {
